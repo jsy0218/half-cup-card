@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>半杯热饮</title>
+</head>
+<body>
+  <style>
+    :root {
+      --c-page: #071923;
+      --c-surface: #0d2731;
+      --c-text: #ece8c8;
+      --c-text-muted: #9db7b2;
+      --c-primary: #a9e4cd;
+      --c-secondary: #b7e89d;
+      --c-track: #23444b;
+      --c-focus: #f0dc77;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      color: var(--c-text);
+      background: transparent;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid var(--c-focus);
+      outline-offset: 4px;
+    }
+
+    .preview {
+      width: 100%;
+      max-width: 720px;
+      min-width: 0;
+      margin: 0 auto;
+      padding: 6px 10px 10px;
+    }
+
+    .artwork {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      isolation: isolate;
+      background: #062c3e;
+      border: 0;
+      border-radius: 4px 3px 5px 3px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, .32);
+    }
+    .artwork::before,
+    .artwork::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .artwork::before {
+      inset: 0;
+      border: 4px solid #3f9c7f;
+      border-radius: 4px 3px 5px 3px;
+      transform: rotate(-0.16deg);
+      filter: url(#rough-edge);
+      opacity: .92;
+    }
+    .artwork::after {
+      inset: 5px;
+      border: 1.9px solid rgba(112, 174, 146, .34);
+      border-radius: 3px 5px 3px 4px;
+      transform: rotate(0.14deg);
+      filter: url(#rough-edge);
+    }
+
+    .artwork img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .frame {
+      transition: none;
+      will-change: opacity;
+    }
+
+    #frame-b, #frame-c { opacity: 0; }
+
+    .cloud-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      opacity: 0;
+      pointer-events: none;
+      transform-origin: 36% 44%;
+      will-change: transform, opacity;
+    }
+    .cloud-frame { opacity: 0; }
+
+    .star-layer {
+      z-index: 3;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    .star-main { z-index: 4; opacity: .93; }
+    .star-background { opacity: .55; }
+    #star-center { transform-origin: 48.6% 15.6%; }
+    #star-left { transform-origin: 11.3% 27.1%; }
+    #star-right { transform-origin: 75.8% 27.5%; }
+
+    .spectrum-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .foreground-cover { z-index: 2; pointer-events: none; }
+    #foreground-cover-b, #foreground-cover-c { opacity: 0; }
+    .spectrum {
+      position: absolute;
+      left: 56%;
+      top: 42%;
+      width: 38%;
+      height: 29.2%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.55%;
+      filter: url(#spectrum-rough);
+    }
+    .spectrum-slot {
+      position: relative;
+      height: 100%;
+      transform: rotate(var(--bar-tilt, 0deg));
+    }
+    .bar-body {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: var(--bar-width, 42%);
+      height: 6%;
+      transform: translateX(-50%);
+      background-color: var(--bar-color, #63b299);
+      background-image: url("assets/bar-texture.webp");
+      background-size: 100% 100%;
+      background-blend-mode: overlay;
+      border-radius: 2px 3px 0 0;
+      opacity: .34;
+      will-change: height;
+    }
+    .bar-body::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 16%;
+      min-height: 5px;
+      background: linear-gradient(to bottom, rgba(214, 246, 228, .82), rgba(214, 246, 228, 0));
+      border-radius: inherit;
+    }
+    .svg-filter-defs {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .player {
+      min-width: 0;
+      margin-top: 11px;
+      padding: 13px 15px 11px;
+      background: rgba(6, 32, 42, .72);
+      border: 1px solid rgba(169, 228, 205, .14);
+      border-radius: 13px 17px 12px 16px;
+    }
+    .player::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2.2px solid rgba(120, 182, 155, .38);
+      border-radius: 3px 4px 2px 3px;
+      transform: rotate(0.12deg);
+      filter: url(#rough-edge);
+      pointer-events: none;
+    }
+
+    .player-main {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .play-button {
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      color: #092731;
+      background: var(--c-primary);
+      border: 0;
+      border-radius: 50% 46% 50% 47%;
+      cursor: pointer;
+      transition: transform 140ms ease, background 140ms ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .play-button:hover { background: #c0edd9; transform: rotate(-2deg) scale(1.035); }
+    .play-button:active { transform: scale(.96); }
+    .play-button svg { width: 22px; height: 22px; fill: currentColor; }
+    .pause-icon { display: none; }
+    .is-playing .play-icon { display: none; }
+    .is-playing .pause-icon { display: block; }
+
+    .track { min-width: 0; }
+    .track-title {
+      margin: 0;
+      overflow: hidden;
+      color: var(--c-text);
+      font-size: 16px;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .track-artist {
+      margin: 4px 0 0;
+      color: var(--c-text-muted);
+      font-size: 12px;
+    }
+
+    .time {
+      min-width: 82px;
+      color: var(--c-text-muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .progress {
+      width: 100%;
+      height: 20px;
+      margin: 10px 0 0;
+      display: block;
+      accent-color: var(--c-primary);
+      cursor: pointer;
+    }
+
+    .status {
+      min-height: 1.5em;
+      margin: 9px 2px 0;
+      color: var(--c-text-muted);
+      font-size: 12px;
+    }
+    .status.error { color: #f1a59b; }
+
+    @media (max-width: 520px) {
+      .preview { padding: 4px 6px 8px; }
+      .artwork { border-radius: 3px 2px 4px 2px; }
+      .player { margin-top: 9px; padding: 12px; }
+      .player-main { grid-template-columns: 43px minmax(0, 1fr); gap: 11px; }
+      .play-button { width: 43px; height: 43px; }
+      .time { grid-column: 2; grid-row: 2; margin-top: -5px; text-align: left; }
+      .track-title { font-size: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .play-button { transition: none; }
+    }
+  </style>
+
+  <main class="preview">
+    <svg class="svg-filter-defs" aria-hidden="true" focusable="false">
+      <filter id="spectrum-rough" x="-15%" y="-15%" width="130%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="3" seed="11" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.8" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="rough-edge" x="-8%" y="-8%" width="116%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="edgeNoise"/>
+        <feDisplacementMap in="SourceGraphic" in2="edgeNoise" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </svg>
+    <div class="artwork" aria-label="窗台上的热饮与书，随音乐轻动的插画">
+      <img id="frame-a" class="frame" src="assets/frame-a.webp" alt="青绿色窗框与桌子，浅青色杯子和浅绿色书本">
+      <img id="frame-b" class="frame" src="assets/frame-b.webp" alt="" aria-hidden="true">
+      <img id="frame-c" class="frame" src="assets/frame-c.webp" alt="" aria-hidden="true">
+      <div class="spectrum-layer" aria-hidden="true">
+        <div id="spectrum" class="spectrum"></div>
+      </div>
+      <img id="foreground-cover-a" class="foreground-cover" src="assets/foreground-cover-a.webp" alt="" aria-hidden="true">
+      <img id="foreground-cover-b" class="foreground-cover" src="assets/foreground-cover-b.webp" alt="" aria-hidden="true">
+      <img id="foreground-cover-c" class="foreground-cover" src="assets/foreground-cover-c.webp" alt="" aria-hidden="true">
+      <div id="cloud-layer" class="cloud-layer" aria-hidden="true">
+        <img class="cloud-frame" src="assets/cloud-1.webp" alt="">
+        <img class="cloud-frame" src="assets/cloud-2.webp" alt="">
+        <img class="cloud-frame" src="assets/cloud-3.webp" alt="">
+      </div>
+      <img id="star-bg-left" class="star-layer star-background" src="assets/star-bg-left.webp" alt="" aria-hidden="true">
+      <img id="star-bg-right" class="star-layer star-background" src="assets/star-bg-right.webp" alt="" aria-hidden="true">
+      <img id="star-center" class="star-layer star-main" src="assets/star-center.webp" alt="" aria-hidden="true">
+      <img id="star-left" class="star-layer star-main" src="assets/star-left.webp" alt="" aria-hidden="true">
+      <img id="star-right" class="star-layer star-main" src="assets/star-right.webp" alt="" aria-hidden="true">
+    </div>
+
+    <section class="player" aria-label="音乐播放器">
+      <audio id="audio" preload="metadata" src="https://music.163.com/song/media/outer/url?id=3409349883.mp3"></audio>
+
+      <div class="player-main">
+        <button id="play-button" class="play-button" type="button" aria-label="播放音乐">
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6c0 1.2 1.3 1.9 2.3 1.2l10-6.8c.9-.6.9-1.9 0-2.5l-10-6.7C9.3 3.3 8 4 8 5.2Z"/></svg>
+          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5A1.5 1.5 0 0 1 8.5 4h1A1.5 1.5 0 0 1 11 5.5v13A1.5 1.5 0 0 1 9.5 20h-1A1.5 1.5 0 0 1 7 18.5v-13Zm6 0A1.5 1.5 0 0 1 14.5 4h1A1.5 1.5 0 0 1 17 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-13Z"/></svg>
+        </button>
+
+        <div class="track">
+          <h1 class="track-title">半杯热饮</h1>
+          <p class="track-artist">HOYO-MiX · Half-Cup of Simmering Hotness</p>
+        </div>
+
+        <div class="time" aria-live="off"><span id="current-time">0:00</span> / <span id="duration">1:55</span></div>
+      </div>
+
+      <label>
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">播放进度</span>
+        <input id="progress" class="progress" type="range" min="0" max="115.455" step="0.01" value="0">
+      </label>
+
+      <p id="status" class="status" role="status"></p>
+    </section>
+  </main>
+
+  <script src="assets/rhythm-data.js"></script>
+  <script>
+    (() => {
+      const audio = document.querySelector('#audio');
+      const playButton = document.querySelector('#play-button');
+      const progress = document.querySelector('#progress');
+      const currentTime = document.querySelector('#current-time');
+      const duration = document.querySelector('#duration');
+      const frames = [...document.querySelectorAll('.frame')];
+      const foregroundCovers = [...document.querySelectorAll('.foreground-cover')];
+      const cloudLayer = document.querySelector('#cloud-layer');
+      const cloudFrames = [...document.querySelectorAll('.cloud-frame')];
+      const starCenter = document.querySelector('#star-center');
+      const starLeft = document.querySelector('#star-left');
+      const starRight = document.querySelector('#star-right');
+      const starBackgroundLeft = document.querySelector('#star-bg-left');
+      const starBackgroundRight = document.querySelector('#star-bg-right');
+      const starElements = [starCenter, starLeft, starRight, starBackgroundLeft, starBackgroundRight];
+      const rhythm = window.HALF_CUP_RHYTHM || { beats: [], downbeatOffset: 0, halfTimeOffset: 0, sections: [] };
+      const cueTimes = {};
+      (rhythm.cues || []).forEach((cue) => { cueTimes[cue.type] = cue.time; });
+      const BRASS_CUE = cueTimes.brass ?? Infinity;
+      const DRUMS_CUE = cueTimes.drums ?? Infinity;
+      const spectrum = document.querySelector('#spectrum');
+      const spectrumBars = [];
+      const decodeBytes = (value) => {
+        const binary = atob(value);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      };
+      const spectrumData = rhythm.spectrum ? {
+        fps: rhythm.spectrum.fps,
+        bands: rhythm.spectrum.bands,
+        frames: rhythm.spectrum.frames,
+        values: decodeBytes(rhythm.spectrum.values),
+        energy: decodeBytes(rhythm.spectrum.energy),
+      } : null;
+      if (spectrumData) {
+        const tilts = [-0.9, 0.7, -0.5, 1.1, -0.7, 0.3, -1.0, 0.8, -0.4, 0.9, -0.6, 0.5];
+        const widths = [52, 60, 55, 62, 53, 58, 51, 61, 56, 59, 52, 57];
+        const maxFactors = [0.88, 0.96, 0.84, 1, 0.91, 0.82, 0.95, 0.86, 0.93, 0.81, 0.89, 0.78];
+        const colors = ['#5fae94', '#69b89c', '#72bfa2', '#63b097'];
+        for (let index = 0; index < spectrumData.bands; index += 1) {
+          const slot = document.createElement('div');
+          slot.className = 'spectrum-slot';
+          slot.style.flex = String(index % 3 === 0 ? 0.9 : index % 3 === 1 ? 1.06 : 0.98);
+          slot.style.setProperty('--bar-tilt', `${tilts[index]}deg`);
+          slot.style.setProperty('--bar-width', `${widths[index]}%`);
+          slot.style.setProperty('--bar-color', colors[index % colors.length]);
+          const body = document.createElement('div');
+          body.className = 'bar-body';
+          slot.appendChild(body);
+          spectrum.appendChild(slot);
+          spectrumBars.push({ body, maxFactor: maxFactors[index], value: null });
+        }
+      }
+      const status = document.querySelector('#status');
+
+      let frameInterval = 0.65;
+      let visibleFrame = -1;
+      let rafId = 0;
+      const cloudCycle = 6.6;
+      const cloudActive = 5.4;
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function formatTime(seconds) {
+        if (!Number.isFinite(seconds)) return '0:00';
+        const whole = Math.max(0, Math.floor(seconds));
+        return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+      }
+
+      function showFrame(index) {
+        if (index === visibleFrame) return;
+        visibleFrame = index;
+        frames.forEach((frame, frameIndex) => {
+          frame.style.opacity = frameIndex === index ? '1' : '0';
+        });
+        foregroundCovers.forEach((cover, coverIndex) => {
+          cover.style.opacity = coverIndex === index ? '1' : '0';
+        });
+      }
+
+      function renderClouds(time) {
+        if (reducedMotion) {
+          cloudFrames.forEach((frame, index) => { frame.style.opacity = index === 0 ? '0.82' : '0'; });
+          cloudLayer.style.opacity = '1';
+          cloudLayer.style.transform = 'none';
+          return;
+        }
+
+        const t = time % cloudCycle;
+        if (t >= cloudActive) {
+          cloudLayer.style.opacity = '0';
+          return;
+        }
+
+        const cloudIndex = t < 1.2 ? 0 : t < 2.6 ? 1 : 2;
+        cloudFrames.forEach((frame, index) => {
+          frame.style.opacity = index === cloudIndex ? '1' : '0';
+        });
+
+        const fadeIn = Math.min(1, t / 0.5);
+        const fadeOut = Math.min(1, (cloudActive - t) / 0.95);
+        const progress = t / cloudActive;
+        const driftX = Math.sin(t * 1.15) * 0.22;
+        const driftY = 0.8 - progress * 2.6;
+        const scale = 1 + progress * 0.015;
+        cloudLayer.style.opacity = (Math.min(fadeIn, fadeOut) * 0.9).toFixed(3);
+        cloudLayer.style.transform = `translate3d(${driftX.toFixed(3)}%, ${driftY.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
+      }
+
+      function latestBeatIndex(time) {
+        let low = 0;
+        let high = rhythm.beats.length;
+        while (low < high) {
+          const middle = (low + high) >> 1;
+          if (rhythm.beats[middle] <= time + 0.0001) low = middle + 1;
+          else high = middle;
+        }
+        return low - 1;
+      }
+
+      // 安静段落（如 43–58 秒）让星星几乎停住，进出用约 1.2 秒缓变，避免突然静止。
+      function quietFactor(time) {
+        let factor = 1;
+        for (const section of rhythm.sections) {
+          if (section.energy >= 0.25) continue;
+          const fade = 2.6;
+          let local = 1;
+          if (time >= section.start && time <= section.end) {
+            local = 0.06;
+          } else if (time > section.start - fade && time < section.start) {
+            local = 0.06 + 0.94 * (time - (section.start - fade)) / fade;
+          } else if (time > section.end && time < section.end + fade) {
+            local = 1 - 0.94 * (time - section.end) / fade;
+          }
+          factor = Math.min(factor, local);
+        }
+        return factor;
+      }
+
+      function activityAt(time) {
+        const base = time >= DRUMS_CUE ? 1.1 : 1;
+        return base * quietFactor(time);
+      }
+
+      function bounceAt(dt, duration, scaleAmount, rotationAmount, direction) {
+        if (dt < 0 || dt > duration) return null;
+        const p = dt / duration;
+        const smooth = (x) => x * x * (3 - 2 * x);
+        const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+        const restingScale = 1 - scaleAmount * 0.34;
+        let scale;
+        if (p < 0.2) {
+          scale = 1 + (restingScale - 1) * smooth(p / 0.2);
+        } else if (p < 0.58) {
+          scale = restingScale + (1 + scaleAmount - restingScale) * easeOut((p - 0.2) / 0.38);
+        } else {
+          scale = 1 + scaleAmount * (1 - smooth((p - 0.58) / 0.42));
+        }
+        return {
+          scale,
+          rotation: Math.sin(p * Math.PI) * rotationAmount * direction,
+          light: Math.sin(p * Math.PI) * 0.07,
+        };
+      }
+
+      function applyMainStar(element, bounce) {
+        if (!bounce) {
+          element.style.transform = 'translateY(0) scale(1) rotate(0deg)';
+          element.style.opacity = '0.93';
+          return;
+        }
+        element.style.transform = `translateY(${(bounce.y || 0).toFixed(3)}%) scale(${bounce.scale.toFixed(4)}) rotate(${bounce.rotation.toFixed(3)}deg)`;
+        element.style.opacity = (0.93 + (bounce.light || 0)).toFixed(3);
+      }
+
+      // 拍点瞬间冲到最大再回落，避免“先沉一下”造成视觉上比音乐慢半拍。
+      function hitAt(dt, duration, amount, rotationAmount, direction, lift) {
+        if (dt < 0 || dt > duration) return null;
+        const p = dt / duration;
+        const attack = 0.12;
+        const envelope = p < attack ? p / attack : Math.exp(-(p - attack) * 3.6);
+        return {
+          scale: 1 + amount * envelope,
+          rotation: direction * rotationAmount * envelope,
+          y: -lift * envelope,
+          light: 0.06 * envelope,
+        };
+      }
+
+      function mod(value, divisor) {
+        return ((value % divisor) + divisor) % divisor;
+      }
+
+      function cueBurst(time) {
+        let scale = 1;
+        let rotation = 0;
+        let light = 0;
+        for (const cue of rhythm.cues || []) {
+          const dt = time - cue.time;
+          if (dt < 0 || dt > 1) continue;
+          const progress = dt;
+          const envelope = Math.sin(Math.PI * progress) * Math.exp(-progress * 0.4);
+          const strength = cue.type === 'drums' ? 0.055 : 0.045;
+          if (strength * envelope > scale - 1) {
+            scale = 1 + strength * envelope;
+            rotation = (cue.type === 'drums' ? -4.5 : 5.5) * envelope;
+            light = 0.08 * envelope;
+          }
+        }
+        return { scale, rotation, light };
+      }
+
+      function renderStars(time) {
+        if (reducedMotion) {
+          starBackgroundLeft.style.opacity = '0.58';
+          starBackgroundRight.style.opacity = '0.54';
+          [starCenter, starLeft, starRight].forEach((star) => applyMainStar(star, null));
+          return;
+        }
+
+        const activity = activityAt(time);
+        const backgroundDimmer = 0.85 + activity * 0.15;
+        const leftLight = 0.57 + Math.sin(time * Math.PI * 2 / 5.6 + 0.3) * 0.18;
+        const rightLight = 0.55 + Math.sin(time * Math.PI * 2 / 6.9 + 2.1) * 0.17;
+        starBackgroundLeft.style.opacity = (leftLight * backgroundDimmer).toFixed(3);
+        starBackgroundRight.style.opacity = (rightLight * backgroundDimmer).toFixed(3);
+
+        // 安静时不再打拍，只留下极缓慢的轻微起伏；两者用同一个公式叠加，避免切换时跳一下。
+        const calm = 1 - Math.min(1, activity);
+        const breathWeight = calm * 0.005;
+        const breathCenter = Math.sin(time * Math.PI * 2 / 6.8);
+        const breathLeft = Math.sin(time * Math.PI * 2 / 7.6 + 0.8);
+        const breathRight = Math.sin(time * Math.PI * 2 / 8.4 + 2.4);
+        const blend = (hit, breath) => {
+          const base = hit || { scale: 1, rotation: 0, y: 0, light: 0 };
+          return {
+            scale: base.scale * (1 + breath * breathWeight),
+            rotation: base.rotation + breath * 0.18,
+            y: (base.y || 0) + breath * breathWeight * 30,
+            light: base.light || 0,
+          };
+        };
+
+        const beatIndex = latestBeatIndex(time);
+        if (beatIndex < 0) {
+          applyMainStar(starCenter, blend(null, breathCenter));
+          applyMainStar(starLeft, blend(null, breathLeft));
+          applyMainStar(starRight, blend(null, breathRight));
+          return;
+        }
+
+        const accent = rhythm.beatAccents ? rhythm.beatAccents[beatIndex] : 0.5;
+        const beatDt = time - rhythm.beats[beatIndex];
+        const isLeftBeat = mod(beatIndex - rhythm.halfTimeOffset, 2) === 0;
+        const mainStar = isLeftBeat ? starLeft : starRight;
+        const subStar = isLeftBeat ? starRight : starLeft;
+        const mainHit = hitAt(
+          beatDt, 0.4,
+          (0.045 + accent * 0.04) * activity, 2.6 * activity,
+          isLeftBeat ? -1 : 1, 1,
+        );
+        const subHit = hitAt(
+          beatDt, 0.32,
+          0.012 * activity, 0.8 * activity,
+          isLeftBeat ? 1 : -1, 0.3,
+        );
+        applyMainStar(mainStar, blend(mainHit, isLeftBeat ? breathLeft : breathRight));
+        applyMainStar(subStar, blend(subHit, isLeftBeat ? breathRight : breathLeft));
+
+        // 大星从头就跟拍，只是幅度克制；两个高潮点后再逐渐加大。
+        const centerMode = time >= DRUMS_CUE ? 2 : time >= BRASS_CUE ? 1 : 0;
+        const anchor = beatIndex - mod(beatIndex - rhythm.halfTimeOffset, 2);
+        const anchorAccent = rhythm.beatAccents ? rhythm.beatAccents[anchor] : 0.5;
+        const centerBase = centerMode === 2 ? 0.022 : centerMode === 1 ? 0.013 : 0.007;
+        const centerRotation = centerMode === 2 ? 1.4 : centerMode === 1 ? 1 : 0.6;
+        const centerBounce = bounceAt(
+          time - rhythm.beats[anchor], 0.72,
+          (centerBase + anchorAccent * centerBase) * activity,
+          centerRotation * activity, 1,
+        );
+        const burst = cueBurst(time);
+        const merged = centerBounce || { scale: 1, rotation: 0, y: 0, light: 0 };
+        applyMainStar(starCenter, blend({
+          scale: merged.scale * burst.scale,
+          rotation: merged.rotation + burst.rotation,
+          y: merged.y || 0,
+          light: merged.light + burst.light,
+        }, breathCenter));
+      }
+
+      function beatPulse(time) {
+        const index = latestBeatIndex(time);
+        if (index < 0) return 0;
+        const dt = time - rhythm.beats[index];
+        if (dt < 0 || dt > 0.5) return 0;
+        const accent = rhythm.beatAccents ? rhythm.beatAccents[index] : 0.5;
+        return Math.exp(-dt / 0.13) * accent;
+      }
+
+      function renderSpectrum(time, deltaSeconds = 0.016) {
+        if (!spectrumData || !spectrumBars.length) return;
+        const { fps, bands, frames, values, energy: energyBytes } = spectrumData;
+        const position = Math.max(0, time * fps);
+        const index = Math.min(frames - 1, Math.floor(position));
+        const next = Math.min(frames - 1, index + 1);
+        const blend = Math.min(1, position - index);
+        const energy = (energyBytes[index] + (energyBytes[next] - energyBytes[index]) * blend) / 255;
+        const level = 0.62 + energy * 0.38;
+        const dt = Math.min(0.06, Math.max(0.001, deltaSeconds));
+        const riseRate = 1 - Math.exp(-22 * dt);
+        const fallRate = 1 - Math.exp(-3.4 * dt);
+        const pulse = reducedMotion ? 0 : beatPulse(time);
+
+        spectrumBars.forEach((bar, band) => {
+          let target;
+          if (reducedMotion) {
+            target = 0.26 + Math.sin(band * 1.7) * 0.05;
+          } else {
+            const from = values[index * bands + band] / 255;
+            const to = values[next * bands + band] / 255;
+            const raw = from + (to - from) * blend;
+            target = Math.max(0.06, Math.min(1, 0.06 + raw * level * bar.maxFactor * 0.92 + pulse * 0.16));
+          }
+
+          if (bar.value === null) {
+            bar.value = target;
+          } else {
+            const rate = target > bar.value ? riseRate : fallRate;
+            bar.value += (target - bar.value) * rate;
+          }
+
+          bar.body.style.height = `${(bar.value * 100).toFixed(2)}%`;
+        });
+      }
+
+      function resetSpectrumState() {
+        spectrumBars.forEach((bar) => {
+          bar.value = null;
+        });
+      }
+
+      function updateProgress() {
+        if (!progress.matches(':active')) progress.value = String(audio.currentTime);
+        currentTime.textContent = formatTime(audio.currentTime);
+      }
+
+      let spectrumFrameTime = 0;
+
+      function animate() {
+        cancelAnimationFrame(rafId);
+        if (audio.paused || audio.ended) {
+          showFrame(0);
+          return;
+        }
+        if (frameInterval > 0) {
+          const frame = Math.floor(audio.currentTime / frameInterval) % frames.length;
+          showFrame(frame);
+        } else {
+          showFrame(0);
+        }
+        const now = performance.now();
+        const deltaSeconds = spectrumFrameTime ? (now - spectrumFrameTime) / 1000 : 0.016;
+        spectrumFrameTime = now;
+        renderClouds(audio.currentTime);
+        renderStars(audio.currentTime);
+        renderSpectrum(audio.currentTime, deltaSeconds);
+        if (!reducedMotion) rafId = requestAnimationFrame(animate);
+      }
+
+      async function togglePlayback() {
+        if (!audio.paused) {
+          audio.pause();
+          return;
+        }
+        try {
+          await audio.play();
+        } catch (error) {
+          status.textContent = '音乐没能播放，请稍后再试。';
+          status.classList.add('error');
+          console.error(error);
+        }
+      }
+
+      playButton.addEventListener('click', togglePlayback);
+
+      audio.addEventListener('play', () => {
+        playButton.classList.add('is-playing');
+        playButton.setAttribute('aria-label', '暂停音乐');
+        status.classList.remove('error');
+        status.textContent = '';
+        animate();
+      });
+
+      audio.addEventListener('pause', () => {
+        playButton.classList.remove('is-playing');
+        playButton.setAttribute('aria-label', '播放音乐');
+        cancelAnimationFrame(rafId);
+        showFrame(0);
+        status.textContent = '已暂停。';
+        updateProgress();
+      });
+
+      audio.addEventListener('ended', () => {
+        cancelAnimationFrame(rafId);
+        showFrame(0);
+        renderClouds(0);
+        renderStars(0);
+        renderSpectrum(0);
+        status.textContent = '播放完毕。';
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        progress.max = String(audio.duration);
+        duration.textContent = formatTime(audio.duration);
+      });
+
+      audio.addEventListener('timeupdate', updateProgress);
+      audio.addEventListener('seeking', updateProgress);
+      audio.addEventListener('error', () => {
+        status.textContent = '音频加载失败，请稍后再试。';
+        status.classList.add('error');
+      });
+
+      progress.addEventListener('input', () => {
+        audio.currentTime = Number(progress.value);
+        updateProgress();
+        resetSpectrumState();
+        spectrumFrameTime = 0;
+        if (audio.paused) {
+          showFrame(0);
+          renderClouds(audio.currentTime);
+          renderStars(audio.currentTime);
+          renderSpectrum(audio.currentTime);
+        }
+      });
+
+      if (reducedMotion) frameInterval = 0;
+
+      showFrame(0);
+      renderClouds(0);
+      renderStars(0);
+      renderSpectrum(0);
+      updateProgress();
+      Promise.all([...frames, ...foregroundCovers, ...cloudFrames, ...starElements].map((frame) => frame.decode())).catch(() => {
+        status.textContent = '画面加载中…';
+      });
+    })();
+  </script>
+</body>
+</html>
